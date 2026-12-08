@@ -1,0 +1,63 @@
+# Multi Project – Multimedia
+
+A web app for trying out basic image processing operations. Upload an image, choose an operation, and see the result in the browser.
+
+**Backend:** Python, FastAPI, OpenCV, NumPy, Matplotlib
+**Frontend:** React, TypeScript, Vite
+
+## Sections
+
+| Section | Topic | Operations |
+|---|---|---|
+| 04 | Digital Images | Grayscale, binary threshold, resize, rotate |
+| 05 | Histograms | Matplotlib, manual, grayscale, color, masked, 16-bin, total pixel check, top half |
+| 06 | Color Models | CMY, CMYK separations and channels, RGB reconstruction, single pixel RGB to CMYK |
+| 07 | Image Quantization | 5, 4, 3 and 2-bit quantization, side-by-side comparison |
+
+## Run it locally
+
+Developed with Python 3.14. You also need Node.js.
+
+### Backend
+
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+uvicorn main:app --reload
+```
+
+The API runs at http://127.0.0.1:8000, with interactive docs at http://127.0.0.1:8000/docs.
+
+### Frontend
+
+In a second terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:5173.
+
+## API
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/` | Status and list of sections |
+| POST | `/process-image?operation=...` | Process an uploaded image and return a PNG |
+| GET | `/rgb-to-cmyk?r=&g=&b=` | Convert one RGB pixel to CMYK |
+| GET | `/verify-colors` | CMYK values of standard colors |
+| GET | `/quantization-task` | 2-bit and 1-bit quantization of a sample array |
+
+## Structure
+
+```
+backend/
+  main.py          API endpoints
+  sessions/        Image processing code for each section
+frontend/
+  src/App.tsx      User interface
+```
