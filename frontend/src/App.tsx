@@ -2,9 +2,10 @@
 import { useEffect, useState } from 'react'
 import './App.css'
 
-type Section = '04' | '05' | '06' | '07'
+type Section = '04' | '05' | '06' | '07' | '09'
 
 type Operation =
+  | 'bgr'
   | 'grayscale'
   | 'binary'
   | 'resize'
@@ -22,16 +23,16 @@ type Operation =
   | 'top_half_histogram'
   | 'cmy'
   | 'cmyk'
-  | 'cyan_channel'
-  | 'magenta_channel'
-  | 'yellow_channel'
-  | 'black_channel'
   | 'reconstruct_rgb'
   | 'quantization_5bit'
   | 'quantization_4bit'
   | 'quantization_3bit'
   | 'quantization_2bit'
   | 'compare_quantization'
+  | 'dwt_single'
+  | 'idwt_single'
+  | 'dwt_multi'
+  | 'idwt_multi'
 
 type CMYKResult = {
   C: number
@@ -60,7 +61,20 @@ type QuantizationResult = {
   }
 }
 
-const API_URL = 'http://127.0.0.1:8000'
+type WaveletResult = {
+  block: number[][]
+  cA: number
+  cH: number
+  cV: number
+  cD: number
+}
+
+// Backend address: set VITE_API_URL when hosting,
+// otherwise the local backend is used
+
+const API_URL = (
+  import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
+).replace(/\/+$/, '')
 
 const sections: {
   id: Section
@@ -86,7 +100,7 @@ const sections: {
     id: '06',
     title: 'Color Models',
     description:
-      'Explore CMY, CMYK and individual ink separations.',
+      'Convert images from RGB to the CMY and CMYK color models.',
     defaultOperation: 'cmy',
   },
   {
@@ -95,6 +109,13 @@ const sections: {
     description:
       'Explore intensity levels and reduce image bit depth using NumPy.',
     defaultOperation: 'quantization_5bit',
+  },
+  {
+    id: '09',
+    title: 'Wavelet Transform',
+    description:
+      'Decompose and reconstruct a grayscale image using PyWavelets.',
+    defaultOperation: 'dwt_single',
   },
 ]
 
@@ -112,6 +133,7 @@ const operationGroups: Record<
     {
       label: 'Section Operations',
       options: [
+        { value: 'bgr', label: 'BGR Image' },
         { value: 'grayscale', label: 'Grayscale' },
         { value: 'binary', label: 'Binary Threshold (127)' },
         { value: 'resize', label: 'Resize 300 × 300' },
@@ -183,32 +205,11 @@ const operationGroups: Record<
         },
         {
           value: 'cmyk',
-          label: 'CMYK Ink Separations',
+          label: 'RGB to CMYK Conversion',
         },
         {
           value: 'reconstruct_rgb',
           label: 'Reconstructed RGB from CMYK',
-        },
-      ],
-    },
-    {
-      label: 'Individual Ink Channels',
-      options: [
-        {
-          value: 'cyan_channel',
-          label: 'Cyan Channel (C)',
-        },
-        {
-          value: 'magenta_channel',
-          label: 'Magenta Channel (M)',
-        },
-        {
-          value: 'yellow_channel',
-          label: 'Yellow Channel (Y)',
-        },
-        {
-          value: 'black_channel',
-          label: 'Black Channel (K)',
         },
       ],
     },
@@ -246,7 +247,59 @@ const operationGroups: Record<
       ],
     },
   ],
+
+  '09': [
+    {
+      label: 'Single-Level Transform',
+      options: [
+        {
+          value: 'dwt_single',
+          label: 'Level 1 Sub-bands (dwt2)',
+        },
+        {
+          value: 'idwt_single',
+          label: 'Reconstructed Image (idwt2)',
+        },
+      ],
+    },
+    {
+      label: 'Multi-Level Transform (3 Levels)',
+      options: [
+        {
+          value: 'dwt_multi',
+          label: 'Level 3 Sub-bands (wavedec2)',
+        },
+        {
+          value: 'idwt_multi',
+          label: 'Reconstructed Image (waverec2)',
+        },
+      ],
+    },
+  ],
 }
+
+const waveletBands = [
+  {
+    name: 'cA',
+    title: 'Approximation',
+    text: 'A smaller, smoother version of the image.',
+  },
+  {
+    name: 'cH',
+    title: 'Horizontal',
+    text: 'Horizontal edges and details.',
+  },
+  {
+    name: 'cV',
+    title: 'Vertical',
+    text: 'Vertical edges and details.',
+  },
+  {
+    name: 'cD',
+    title: 'Diagonal',
+    text: 'Diagonal edges and details.',
+  },
+]
 
 const bitDepths = [
   { bits: 8, levels: 256 },
@@ -284,6 +337,11 @@ const sectionLabels: Record<
     operation: 'Quantization Operation',
     button: 'Apply Quantization',
     result: 'Quantization Result',
+  },
+  '09': {
+    operation: 'Wavelet Operation',
+    button: 'Apply Wavelet Transform',
+    result: 'Wavelet Result',
   },
 }
 
@@ -342,6 +400,17 @@ function App() {
   const [taskError, setTaskError] =
     useState('')
 
+  // Session 09 - Student Task
+
+  const [waveletResults, setWaveletResults] =
+    useState<WaveletResult[]>([])
+
+  const [waveletLoading, setWaveletLoading] =
+    useState(false)
+
+  const [waveletError, setWaveletError] =
+    useState('')
+
   const currentSection = sections.find(
     (item) => item.id === section
   )!
@@ -354,7 +423,8 @@ function App() {
     loading ||
     pixelLoading ||
     verifyLoading ||
-    taskLoading
+    taskLoading ||
+    waveletLoading
 
   useEffect(() => {
     return () => {
@@ -380,6 +450,7 @@ function App() {
     setColorError('')
     setVerifyError('')
     setTaskError('')
+    setWaveletError('')
   }
 
   function handleUpload(
@@ -563,6 +634,39 @@ function App() {
     }
   }
 
+  // Session 09 - Execute Python Student Task
+
+  async function runWaveletTask() {
+    if (waveletLoading) return
+
+    setWaveletLoading(true)
+    setWaveletError('')
+    setWaveletResults([])
+
+    try {
+      const response = await fetch(
+        `${API_URL}/wavelet-task`
+      )
+
+      if (!response.ok) {
+        throw new Error('Wavelet task failed.')
+      }
+
+      const data: WaveletResult[] =
+        await response.json()
+
+      setWaveletResults(data)
+    } catch (err) {
+      setWaveletError(
+        err instanceof Error
+          ? err.message
+          : 'Student task failed.'
+      )
+    } finally {
+      setWaveletLoading(false)
+    }
+  }
+
   function renderPixelArray(
     title: string,
     values: number[]
@@ -623,6 +727,7 @@ function App() {
           <span>OpenCV</span>
           <span>NumPy</span>
           <span>Matplotlib</span>
+          <span>PyWavelets</span>
         </div>
 
       </header>
@@ -849,8 +954,9 @@ function App() {
               <p className="information-note">
                 CMY uses normalized RGB complements.
                 CMYK introduces a black ink channel.
-                In ink separations, darker pixels
-                represent more ink.
+                The CMYK preview shows the four channels
+                as RGBA, so K acts as transparency and
+                the colors differ from a printed image.
               </p>
 
             </section>
@@ -1378,6 +1484,124 @@ function App() {
                     Results generated by the Python
                     quantization algorithm.
                   </p>
+
+                </div>
+              )}
+
+            </section>
+
+          </>
+        )}
+
+        {/* SESSION 09 - WAVELET TRANSFORM */}
+
+        {section === '09' && (
+          <>
+
+            <section className="wavelet-information">
+
+              <div className="subsection-heading">
+
+                <span>WAVELET FUNDAMENTALS</span>
+
+                <h3>Understanding the Sub-bands</h3>
+
+                <p>
+                  Each 2D DWT level splits the image into
+                  four sub-bands. The image operations use
+                  the db5 wavelet.
+                </p>
+
+              </div>
+
+              <div className="pipeline-grid wavelet-grid">
+
+                {waveletBands.map((band) => (
+                  <div
+                    className="pipeline-card"
+                    key={band.name}
+                  >
+                    <span className="step-number">
+                      {band.name}
+                    </span>
+
+                    <h4>{band.title}</h4>
+
+                    <p>{band.text}</p>
+                  </div>
+                ))}
+
+              </div>
+
+            </section>
+
+            <section className="wavelet-task">
+
+              <div className="subsection-heading">
+
+                <span>STUDENT TASK</span>
+
+                <h3>2 × 2 Blocks with Haar Wavelet</h3>
+
+                <p>
+                  Apply pywt.dwt2 to the blocks
+                  [[1, 2], [3, 4]] and [[9, 9], [0, 0]].
+                  No image upload is required.
+                </p>
+
+              </div>
+
+              <button
+                className="primary-button task-button"
+                onClick={runWaveletTask}
+                disabled={waveletLoading}
+              >
+                {waveletLoading
+                  ? 'Running Student Task...'
+                  : 'Run Wavelet Task'}
+              </button>
+
+              {waveletError && (
+                <p className="error" role="alert">
+                  {waveletError}
+                </p>
+              )}
+
+              {waveletResults.length > 0 && (
+                <div className="table-wrapper">
+
+                  <table className="verification-table">
+
+                    <thead>
+                      <tr>
+                        <th>Block</th>
+                        <th>cA</th>
+                        <th>cH</th>
+                        <th>cV</th>
+                        <th>cD</th>
+                      </tr>
+                    </thead>
+
+                    <tbody>
+
+                      {waveletResults.map((item) => {
+                        const block =
+                          JSON.stringify(item.block)
+
+                        return (
+                          <tr key={block}>
+                            <td>{block}</td>
+                            <td>{item.cA.toFixed(2)}</td>
+                            <td>{item.cH.toFixed(2)}</td>
+                            <td>{item.cV.toFixed(2)}</td>
+                            <td>{item.cD.toFixed(2)}</td>
+                          </tr>
+                        )
+                      })}
+
+                    </tbody>
+
+                  </table>
 
                 </div>
               )}

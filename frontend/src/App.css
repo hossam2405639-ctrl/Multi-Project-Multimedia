@@ -71,7 +71,7 @@
 
 .section-tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
   padding-bottom: 24px;
   margin-bottom: 30px;
@@ -327,7 +327,9 @@ button:focus-visible {
 .verification,
 .quantization-information,
 .quantization-pipeline,
-.quantization-task {
+.quantization-task,
+.wavelet-information,
+.wavelet-task {
   margin-top: 28px;
   padding: 26px;
   background: #111c2e;
@@ -853,6 +855,16 @@ button:focus-visible {
   margin-top: 18px;
 }
 
+/* Session 09 - Wavelet Transform */
+
+.wavelet-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.wavelet-task .error {
+  margin-top: 18px;
+}
+
 /* Footer */
 
 .site-footer {
@@ -874,7 +886,8 @@ button:focus-visible {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .pipeline-grid {
+  .pipeline-grid,
+  .wavelet-grid {
     grid-template-columns: 1fr;
   }
 }

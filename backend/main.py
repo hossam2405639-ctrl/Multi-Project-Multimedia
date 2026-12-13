@@ -20,18 +20,29 @@ from sessions import session04_digital_images as s04
 from sessions import session05 as s05
 from sessions import session06_color_models as s06
 from sessions import session07_image_quantization as s07
+from sessions import session09_wavelet_transform as s09
 
 
 app = FastAPI(title="Multi Project API")
 
 plot_lock = Lock()
 
+# Frontend addresses allowed to call the API.
+# When hosting, set ALLOWED_ORIGINS to the frontend URL
+# (several URLs separated by commas).
+
+allowed_origins = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173"
+] + [
+    origin.strip().rstrip("/")
+    for origin in os.getenv("ALLOWED_ORIGINS", "").split(",")
+    if origin.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173"
-    ],
+    allow_origins=allowed_origins,
     allow_credentials=False,
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
@@ -46,7 +57,8 @@ def home():
             "04 - Digital Images",
             "05 - Histograms",
             "06 - Color Models",
-            "07 - Image Quantization"
+            "07 - Image Quantization",
+            "09 - Wavelet Transform"
         ],
         "status": "Backend is running"
     }
@@ -101,6 +113,7 @@ def process_session04(img, operation):
     gray = s04.grayscale(img)
 
     operations = {
+        "bgr": lambda: s04.bgr_image(img),
         "grayscale": lambda: gray,
         "binary": lambda: s04.binary_threshold(gray),
         "resize": lambda: s04.resize_image(img),
@@ -223,7 +236,7 @@ def process_session06(img, operation):
         return image_response(result)
 
 
-    # CMYK Ink Separations
+    # RGB to CMYK Conversion
 
     elif operation == "cmyk":
 
@@ -231,58 +244,13 @@ def process_session06(img, operation):
 
             try:
 
-                fig = s06.cmyk_separations(img)
+                fig = s06.show_cmyk(img)
 
                 return plot_response(fig)
 
             finally:
 
                 plt.close("all")
-
-
-    # Individual CMYK Channels
-
-    elif operation in {
-        "cyan_channel",
-        "magenta_channel",
-        "yellow_channel",
-        "black_channel"
-    }:
-
-        cmyk_image, _ = s06.convert_to_cmyk(img)
-
-        channels = {
-            "cyan_channel": (0, "Cyan (C)"),
-            "magenta_channel": (1, "Magenta (M)"),
-            "yellow_channel": (2, "Yellow (Y)"),
-            "black_channel": (3, "Black (K)")
-        }
-
-        index, title = channels[operation]
-
-        with plot_lock:
-
-            fig, ax = plt.subplots(figsize=(6, 5))
-
-            try:
-
-                ax.imshow(
-                    cmyk_image[:, :, index],
-                    cmap="gray_r",
-                    vmin=0,
-                    vmax=1
-                )
-
-                ax.set_title(title)
-                ax.axis("off")
-
-                fig.tight_layout()
-
-                return plot_response(fig)
-
-            finally:
-
-                plt.close(fig)
 
 
     # Reconstruct RGB from CMYK
@@ -462,6 +430,64 @@ def quantization_task():
 
 
 # ==========================================
+# SESSION 09 - WAVELET TRANSFORM
+# ==========================================
+
+def process_session09(image, operation):
+
+    operations = {
+        "dwt_single":
+            s09.single_level_dwt,
+
+        "idwt_single":
+            s09.single_level_reconstruction,
+
+        "dwt_multi":
+            s09.multi_level_dwt,
+
+        "idwt_multi":
+            s09.multi_level_reconstruction
+    }
+
+    if operation not in operations:
+
+        raise HTTPException(
+            400, "Invalid wavelet operation"
+        )
+
+    with plot_lock:
+
+        try:
+
+            fig = operations[operation](image)
+
+            return plot_response(fig)
+
+        finally:
+
+            plt.close("all")
+
+
+# ==========================================
+# SESSION 09 - STUDENT TASK
+# ==========================================
+
+@app.get("/wavelet-task")
+def wavelet_task():
+
+    return [
+        {
+            "block": block.tolist(),
+            "cA": round(float(cA[0, 0]), 4),
+            "cH": round(float(cH[0, 0]), 4),
+            "cV": round(float(cV[0, 0]), 4),
+            "cD": round(float(cD[0, 0]), 4)
+        }
+        for block, cA, cH, cV, cD in s09.student_task()
+    ]
+
+
+# ==========================================
 # MAIN IMAGE PROCESSING API
 # ==========================================
 
@@ -499,10 +525,6 @@ async def process_image(
     session06_operations = {
         "cmy",
         "cmyk",
-        "cyan_channel",
-        "magenta_channel",
-        "yellow_channel",
-        "black_channel",
         "reconstruct_rgb"
     }
 
@@ -512,6 +534,13 @@ async def process_image(
         "quantization_3bit",
         "quantization_2bit",
         "compare_quantization"
+    }
+
+    session09_operations = {
+        "dwt_single",
+        "idwt_single",
+        "dwt_multi",
+        "idwt_multi"
     }
 
     try:
@@ -578,6 +607,25 @@ async def process_image(
                 )
 
             return process_session07(
+                image, operation
+            )
+
+
+        # Session 09
+
+        if operation in session09_operations:
+
+            try:
+
+                image = s09.read_image(image_path)
+
+            except ValueError:
+
+                raise HTTPException(
+                    400, "Cannot read image"
+                )
+
+            return process_session09(
                 image, operation
             )
 

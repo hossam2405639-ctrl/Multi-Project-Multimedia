@@ -73,45 +73,22 @@ def convert_to_cmyk(bgr_image):
     return cmyk_image, cmyk_uint8
 
 
-# 4. CMYK INK SEPARATIONS
+# 4. RGB TO CMYK IMAGE (4-CHANNEL)
 
-def cmyk_separations(bgr_image):
+def show_cmyk(bgr_image):
 
     cmyk_image, cmyk_uint8 = convert_to_cmyk(
         bgr_image
     )
 
-    c, m, y, k = cv2.split(cmyk_image)
+    fig = plt.figure(figsize=(6, 5))
 
-    fig, axes = plt.subplots(
-        1, 4, figsize=(14, 3.5)
-    )
+    # Matplotlib reads the 4 channels as RGBA,
+    # so K is treated as Alpha
 
-    channels = [
-        ("Cyan (C)", c),
-        ("Magenta (M)", m),
-        ("Yellow (Y)", y),
-        ("Black (K)", k)
-    ]
-
-    for ax, (title, ch) in zip(axes, channels):
-
-        ax.imshow(ch, cmap="gray_r")
-
-        ax.set_title(
-            title,
-            fontsize=12,
-            fontweight="bold"
-        )
-
-        ax.axis("off")
-
-    plt.suptitle(
-        "CMYK Individual Ink Separations (Darker = More Ink)",
-        fontsize=14,
-        y=1.02
-    )
-
+    plt.imshow(cmyk_uint8)
+    plt.title("CMYK Image (4-Channel)")
+    plt.axis("off")
     plt.tight_layout()
 
     return fig

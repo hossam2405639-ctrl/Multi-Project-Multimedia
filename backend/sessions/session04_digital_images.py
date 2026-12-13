@@ -13,6 +13,14 @@ def image_properties(img):
     print("img[0][0]:", img[0][0])
 
 
+# BGR Image
+# OpenCV stores channels as B, G, R.
+# Showing them as R, G, B swaps red and blue.
+def bgr_image(img):
+    bgr = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+    return bgr
+
+
 # Grayscale
 def grayscale(img):
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
