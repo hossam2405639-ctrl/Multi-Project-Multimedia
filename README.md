@@ -1,5 +1,7 @@
 # Multi Project – Multimedia
 
+**Live demo:** https://multi-project-multimedia.vercel.app
+
 A web app for trying out basic image processing operations. Upload an image, choose an operation, and see the result in the browser.
 
 **Backend:** Python, FastAPI, OpenCV, NumPy, Matplotlib, PyWavelets
@@ -45,7 +47,7 @@ Open http://localhost:5173.
 
 ## Deployment
 
-The frontend is hosted on Vercel and the backend on Render.
+Both parts are hosted on Vercel as two projects: the frontend (Root Directory `frontend`) and the backend (Root Directory `backend`, FastAPI preset). `render.yaml` and the backend `Dockerfile` are alternatives for Render or Hugging Face Spaces.
 
 ### Backend on Render
 
